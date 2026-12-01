@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+  # the Cloudflare server asks for a copy right after a new price arrives
+  repository_dispatch:
+    types: [update]
 permissions:
   contents: write
 concurrency: mirror
