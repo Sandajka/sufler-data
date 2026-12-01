@@ -1,0 +1,33 @@
+# Copies Sufler data from the Cloudflare server so it can be read from GitHub
+# by people whose internet provider blocks *.workers.dev.
+name: mirror
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: mirror
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          set -e
+          base=https://sufler-prices.sandajka.workers.dev
+          ok=0
+          # prices: only the latest 40 posts - enough for the app, small file
+          if curl -fsS --max-time 30 "$base/prices.json" -o /tmp/prices.json; then jq -c '.[:40]' /tmp/prices.json > prices.json; ok=1; fi
+          for f in max.json status.json; do curl -fsS --max-time 30 "$base/$f" -o "/tmp/$f" && jq -c . "/tmp/$f" > "$f" || true; done
+          for f in news.txt revoked.txt; do curl -fsS --max-time 30 "$base/$f" -o "/tmp/$f" && cp "/tmp/$f" "$f" || true; done
+          test "$ok" = 1
+      - name: Save
+        run: |
+          git config user.name "sufler-mirror"
+          git config user.email "sufler-mirror@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -q -m "mirror $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q
