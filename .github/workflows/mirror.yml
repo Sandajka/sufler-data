@@ -34,3 +34,9 @@ jobs:
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -q -m "mirror $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q
+      # jsDelivr keeps its own copy for hours - ask it to take the fresh files right away
+      - name: Refresh jsDelivr
+        run: |
+          for f in prices.json max.json status.json news.txt revoked.txt; do
+            curl -fsS --max-time 20 "https://purge.jsdelivr.net/gh/Sandajka/sufler-data@main/$f" -o /dev/null || true
+          done
